@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlissClub — Repeat &amp; App Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--ink:#1f2937;--mut:#6b7280;--acc:#305496;--line:#e5e7eb;}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,Helvetica,sans-serif;font-size:13px}
+header{background:var(--acc);color:#fff;padding:14px 20px} header h1{margin:0;font-size:18px}
+header .sub{opacity:.85;font-size:12px;margin-top:2px}
+.wrap{max-width:1280px;margin:0 auto;padding:16px 20px}
+.controls{display:flex;flex-wrap:wrap;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:16px}
+.controls label{font-size:12px;color:var(--mut);margin-right:4px}
+.controls select,.controls input{font:inherit;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi .lab{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.3px}
+.kpi .val{font-size:24px;font-weight:700;margin-top:4px}
+.kpi .mom{font-size:12px;margin-top:2px}
+.up{color:#16a34a}.down{color:#dc2626}.flat{color:var(--mut)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h3{margin:0 0 8px;font-size:13px;color:var(--acc)}
+.cwrap{position:relative;height:260px}
+.note{font-size:11px;color:var(--mut);margin-top:16px;line-height:1.5}
+.refresh{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.refresh textarea{width:100%;height:90px;font-family:monospace;font-size:11px;border:1px solid #cbd5e1;border-radius:6px;padding:8px}
+.refresh button{font:inherit;background:var(--acc);color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;margin-top:8px}
+.sec{font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.4px;margin:20px 0 8px}
+@media(max-width:840px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}
+
+body{font-size:14px}
+.kpi .val{font-size:27px}.kpi .lab{font-size:12px}.kpi .mom{font-size:13px}
+.card h3{font-size:14px}
+.tabnav{background:#273b66;display:flex;gap:2px;padding:0 20px}
+.tabnav button{background:transparent;border:0;color:#cdd7ea;font:inherit;font-weight:700;font-size:15px;padding:12px 18px;cursor:pointer;border-bottom:3px solid transparent}
+.tabnav button.active{color:#fff;border-bottom-color:#fff}
+.tabpane{display:none}.tabpane.active{display:block}
+.subtabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.subtabs button{font:inherit;font-size:12.5px;font-weight:600;padding:6px 12px;border:1px solid #cbd5e1;background:#fff;border-radius:999px;cursor:pointer;color:#334155}
+.subtabs button.active{background:#305496;color:#fff;border-color:#305496}
+.vtoolbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 14px;margin-bottom:12px}
+.vtoolbar label{font-size:12px;color:var(--mut);font-weight:600}
+.vtoolbar select,.vtoolbar input{font:inherit;font-size:13px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff}
+.vdesc{font-size:12px;color:var(--mut);margin:0 0 10px}
+.htwrap{overflow:auto;max-height:74vh;border:1px solid var(--line);border-radius:10px;background:#fff}
+table.ht{border-collapse:separate;border-spacing:0;font-size:12.5px;white-space:nowrap}
+table.ht th,table.ht td{padding:6px 10px;border-bottom:1px solid #e9edf3;text-align:right}
+table.ht thead th{position:sticky;top:0;background:#305496;color:#fff;z-index:2;font-weight:700;font-size:12px}
+table.ht td.lab,table.ht th.lab{position:sticky;left:0;background:#eef2f8;text-align:left;font-weight:700;z-index:1;border-right:1px solid #d7dfea}
+table.ht thead th.lab{z-index:3;background:#305496}
+table.ht td.note{text-align:left;background:#fffdf0;min-width:150px;color:#334155;font-weight:500}
+table.ht td.note:focus{outline:2px solid #f59e0b;background:#fff}
+.dimh{font-size:15px;color:var(--acc);margin:18px 0 6px;font-weight:700}
+.databar{background:#eef2f8;border-bottom:1px solid #d7dfea;padding:7px 20px;font-size:12px;color:#475569;display:flex;gap:14px;align-items:center}.databar button{font:inherit;font-size:12px;padding:4px 10px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;cursor:pointer}.dnote{color:#94a3b8}
+</style></head>
+<body>
+<header><h1>BlissClub — Repeat &amp; App Dashboard</h1><div class="sub">Month-on-month · repeat base, order-stage / vintage / dormancy mix, BAU vs Sale, and the App-conversion opportunity</div></header>
+<div class="tabnav">
+  <button class="active" data-tab="tab-repeat">Repeat &amp; App</button>
+  <button data-tab="tab-cohort">Cohort Retention</button>
+  <button data-tab="tab-dims">Dimensional M3</button>
+</div>
+<div class="databar"><span id="dstatus">Loading from Google Sheet…</span><button id="reloadBtn">↻ Reload</button><span class="dnote">live · one Google-Sheet tab per view</span></div>
+<div class="tabpane active" id="tab-repeat">
+<div class="wrap">
+  <div class="controls">
+    <span><label>As-of (KPIs)</label><select id="asof"></select></span>
+    <span><label>From</label><select id="from"></select></span>
+    <span><label>To</label><select id="to"></select></span>
+    <span><label><input type="checkbox" id="exclPartial" checked> exclude partial last month</label></span>
+    <span><label>Repeat-composition basis</label><select id="basis"><option value="">Total</option><option value="_bau">BAU</option><option value="_sale">Sale</option></select></span>
+  </div>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="sec">Repeat activity</div>
+  <div class="grid">
+    <div class="card"><h3>Active repeats (MoM)</h3><div class="cwrap"><canvas id="c_active"></canvas></div></div>
+    <div class="card"><h3>BAU vs Sale repeats</h3><div class="cwrap"><canvas id="c_bausale"></canvas></div></div>
+    <div class="card"><h3>% of base who came back · % sale-driven · % on App</h3><div class="cwrap"><canvas id="c_rates"></canvas></div></div>
+    <div class="card"><h3>Repeat mix — Order Stage (share of repeats)</h3><div class="cwrap"><canvas id="c_os"></canvas></div></div>
+    <div class="card"><h3>Repeat mix — Acquisition vintage</h3><div class="cwrap"><canvas id="c_vin"></canvas></div></div>
+    <div class="card"><h3>Repeat mix — Dormancy (active-since)</h3><div class="cwrap"><canvas id="c_dor"></canvas></div></div>
+  </div>
+
+  <div class="sec">Repeat rate by base cohort — % of each base cohort that came back</div>
+  <div class="grid">
+    <div class="card"><h3>By Order Stage</h3><div class="cwrap"><canvas id="c_rate_os"></canvas></div></div>
+    <div class="card"><h3>By Acquisition vintage</h3><div class="cwrap"><canvas id="c_rate_vin"></canvas></div></div>
+    <div class="card"><h3>By Active-since (dormancy)</h3><div class="cwrap"><canvas id="c_rate_dor"></canvas></div></div>
+  </div>
+
+  <div class="sec">App channel &amp; conversion</div>
+  <div class="grid">
+    <div class="card"><h3>First-time App &amp; no-App-history returners</h3><div class="cwrap"><canvas id="c_app"></canvas></div></div>
+    <div class="card"><h3>App adoption rate (returning non-App customers)</h3><div class="cwrap"><canvas id="c_conv"></canvas></div></div>
+    <div class="card"><h3>First-time App — BAU vs Sale</h3><div class="cwrap"><canvas id="c_appbs"></canvas></div></div>
+    <div class="card"><h3>App vs Web share of repeats</h3><div class="cwrap"><canvas id="c_appweb"></canvas></div></div>
+  </div>
+
+  <div class="sec">Standing base &amp; its mix (all acquired customers, start of month)</div>
+  <div class="grid">
+    <div class="card"><h3>Base total vs never-App base</h3><div class="cwrap"><canvas id="c_base"></canvas></div></div>
+    <div class="card"><h3>Base mix — Order Stage</h3><div class="cwrap"><canvas id="c_baseos"></canvas></div></div>
+    <div class="card"><h3>Base mix — Acquisition vintage</h3><div class="cwrap"><canvas id="c_basevin"></canvas></div></div>
+    <div class="card"><h3>Base mix — Active-since (dormancy)</h3><div class="cwrap"><canvas id="c_basedor"></canvas></div></div>
+    <div class="card"><h3>Zone share of repeats</h3><div class="cwrap"><canvas id="c_zone"></canvas></div></div>
+    <div class="card"><h3>Size mix (Plus vs Regular)</h3><div class="cwrap"><canvas id="c_size"></canvas></div></div>
+  </div>
+
+  <div class="note" id="note"></div>
+
+  <div class="refresh">
+    <b>Refresh with new data</b> — re-run the query, export the CSV, paste it below (include the header row) and click Load. The whole dashboard re-renders; nothing is sent anywhere.
+    <textarea id="csv" placeholder="month_date,total_brand_acq_to_date,new_users,...&#10;2026-12-01,..."></textarea><br>
+    <button id="loadbtn">Load pasted CSV</button> <span id="loadmsg" style="font-size:12px;color:var(--mut);margin-left:8px"></span>
+  </div>
+</div>
+</div><!-- /tab-repeat -->
+<div class="tabpane" id="tab-cohort"><div class="wrap">
+  <div class="subtabs" id="cohortTabs"></div>
+  <div class="vtoolbar"><label>Cohort months — From</label><select id="coFrom"></select><label>To</label><select id="coTo"></select></div>
+  <p class="vdesc" id="cohortDesc"></p>
+  <div class="htwrap"><div id="cohortTable"></div></div>
+</div></div>
+<div class="tabpane" id="tab-dims"><div class="wrap">
+  <div class="subtabs" id="dimTabs"></div>
+  <div class="vtoolbar">
+    <label>Mode</label><select id="dimMode"><option value="monthly">Monthly heatmap</option><option value="compare">Window comparison</option></select>
+    <span class="grp" id="grpMonthly"><label>Months From</label><select id="dmFrom"></select><label>To</label><select id="dmTo"></select></span>
+    <span class="grp" id="grpCompare" style="display:none"><label>Window A</label><select id="aFrom"></select><span>–</span><select id="aTo"></select><label>Window B</label><select id="bFrom"></select><span>–</span><select id="bTo"></select></span>
+    <label>Filter value</label><input id="dimFilter" placeholder="e.g. Plus, Leggings…">
+  </div>
+  <h3 class="dimh">M3 Retention</h3>
+  <p class="vdesc" id="dimDescM3"></p>
+  <div class="htwrap" style="margin-bottom:18px"><div id="dimTableM3"></div></div>
+  <h3 class="dimh">Acquisition Cohort Share</h3>
+  <p class="vdesc" id="dimDescShare"></p>
+  <div class="htwrap"><div id="dimTableShare"></div></div>
+</div></div>
+<script>
+let DB = {header:[],rows:[]};
+const COL = {}; const charts = {};
+function idx(){ for(const k in COL)delete COL[k]; DB.header.forEach((h,i)=>COL[h.replace(/"/g,'')]=i); }
+function g(row,name){ const i=COL[name]; return (i==null)?0:(+row[i]||0); }
+function sumg(r,pre,parts,suf){ return parts.reduce((a,p)=>a+g(r,pre+p+(suf||'')),0); }
+function fmt(n){ if(n==null||isNaN(n))return '–'; const a=Math.abs(n); if(a>=1e7)return (n/1e7).toFixed(2)+'Cr'; if(a>=1e5)return (n/1e5).toFixed(2)+'L'; if(a>=1e3)return (n/1e3).toFixed(1)+'k'; return Math.round(n).toLocaleString(); }
+function pctv(n){ return (n==null||isNaN(n))?'–':(n*100).toFixed(1)+'%'; }
+function monthLabel(s){ const d=new Date(s); return d.toLocaleDateString('en-US',{month:'short',year:'2-digit'}); }
+function rowsSorted(){ return DB.rows.slice().sort((a,b)=> a[COL['month_date']]<b[COL['month_date']]?-1:1); }
+function populateSelectors(){
+  const rs=rowsSorted(), months=rs.map(r=>r[COL['month_date']]);
+  const asof=document.getElementById('asof'),from=document.getElementById('from'),to=document.getElementById('to');
+  [asof,from,to].forEach(s=>s.innerHTML='');
+  months.forEach(m=>{[asof,from,to].forEach(s=>{const o=document.createElement('option');o.value=m;o.textContent=monthLabel(m);s.appendChild(o);});});
+  asof.value=months[months.length-2]||months[months.length-1];
+  from.value=months[Math.max(0,months.length-24)]; to.value=months[months.length-1];
+}
+function filtered(){
+  const rs=rowsSorted(); const from=document.getElementById('from').value,to=document.getElementById('to').value;
+  let out=rs.filter(r=> r[COL['month_date']]>=from && r[COL['month_date']]<=to);
+  if(document.getElementById('exclPartial').checked){ const last=rs[rs.length-1][COL['month_date']]; out=out.filter(r=> r[COL['month_date']]!==last || to<last); }
+  return out;
+}
+function kpis(){
+  const rs=rowsSorted(); const asof=document.getElementById('asof').value;
+  const i=rs.findIndex(r=>r[COL['month_date']]===asof); const cur=rs[i],prev=rs[i-1];
+  const defs=[
+    ['Repeat base',r=>g(r,'base_total'),fmt],
+    ['Active repeats',r=>g(r,'total_active_repeats'),fmt],
+    ['Repeat rate (% of base back)',r=>g(r,'total_active_repeats')/g(r,'base_total'),pctv],
+    ['% Sale-driven',r=>g(r,'repeats_sale_total')/g(r,'repeats_total'),pctv],
+    ['% on App',r=>(g(r,'repeats_bau_app_total')+g(r,'repeats_sale_app_total'))/g(r,'repeats_total'),pctv],
+    ['First-time App',r=>g(r,'repeat_first_time_app'),fmt],
+    ['No-App-history returners',r=>g(r,'repeat_no_app_history'),fmt],
+    ['% base never on App',r=>g(r,'base_never_app')/g(r,'base_total'),pctv]];
+  const el=document.getElementById('kpis'); el.innerHTML='';
+  defs.forEach(([lab,fn,ff])=>{
+    const v=cur?fn(cur):null,pv=prev?fn(prev):null; let mom='',cls='flat';
+    if(pv!=null&&pv!==0&&v!=null){const ch=v/pv-1;cls=ch>0.0005?'up':(ch<-0.0005?'down':'flat');mom=(ch>=0?'▲ ':'▼ ')+Math.abs(ch*100).toFixed(1)+'% MoM';}
+    el.innerHTML+=`<div class="kpi"><div class="lab">${lab}</div><div class="val">${ff(v)}</div><div class="mom ${cls}">${mom}</div></div>`;
+  });
+}
+const PAL=['#305496','#2563eb','#e11d48','#16a34a','#f59e0b','#8b5cf6','#06b6d4','#ec4899','#64748b','#84cc16'];
+function destroy(id){ if(charts[id]){charts[id].destroy();delete charts[id];} }
+function tip(pct){ return {callbacks:{label:ctx=> ctx.dataset.label+': '+(pct?(ctx.parsed.y*100).toFixed(1)+'%':fmt(ctx.parsed.y))}}; }
+function yTick(pct){ return {callback: pct?(v=>(v*100).toFixed(1)+'%'):(v=>fmt(v)),font:{size:10}}; }
+function mkLine(id,rows,series,pct=false){ destroy(id);
+  const labels=rows.map(r=>monthLabel(r[COL['month_date']]));
+  charts[id]=new Chart(document.getElementById(id),{type:'line',
+    data:{labels,datasets:series.map((s,k)=>({label:s.label,data:rows.map(s.fn),borderColor:s.color||PAL[k%PAL.length],backgroundColor:'transparent',borderWidth:2,pointRadius:0,tension:.25}))},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{boxWidth:10,font:{size:10}}},tooltip:tip(pct)},
+      scales:{y:{ticks:yTick(pct)},x:{ticks:{font:{size:9},maxRotation:0,autoSkip:true}}}}});
+}
+function mkBar(id,rows,series,{stacked=true,percent=false}={}){ destroy(id);
+  const labels=rows.map(r=>monthLabel(r[COL['month_date']]));
+  charts[id]=new Chart(document.getElementById(id),{type:'bar',
+    data:{labels,datasets:series.map((s,k)=>({label:s.label,data:rows.map(s.fn),backgroundColor:s.color||PAL[k%PAL.length],borderWidth:0}))},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{boxWidth:10,font:{size:10}}},tooltip:tip(percent)},
+      scales:{x:{stacked,ticks:{font:{size:9},maxRotation:0,autoSkip:true}},y:{stacked,ticks:yTick(percent),max:percent?1:undefined}}}});
+}
+const OS=[['OS1',['os1']],['OS2-3',['os2','os3']],['OS4-6',['os4','os5','os6']],['OS7+',['os7','os8_plus']]];
+const VIN=[['Acq <3m','le_3m'],['Acq 4-6m','4_6m'],['Acq 7-12m','7_12m'],['Acq >12m','gt_12m']];
+const DOR=[['0-3m','0_3m'],['4-6m','4_6m'],['7-9m','7_9m'],['10-12m','10_12m'],['13-18m','13_18m'],['19-24m','19_24m'],['24m+','24m_plus']];
+const ZONE=[['North','repeats_north'],['West','repeats_west'],['South','repeats_south'],['East','repeats_east'],['Central','repeats_central'],['Others','repeats_others']];
+function render(){
+  const rows=filtered(); const basis=document.getElementById('basis').value;
+  const denom = basis===''?'repeats_total':(basis==='_bau'?'repeats_bau_total':'repeats_sale_total');
+  kpis();
+  mkLine('c_active',rows,[{label:'Active repeats',fn:r=>g(r,'total_active_repeats'),color:PAL[0]}]);
+  mkBar('c_bausale',rows,[{label:'BAU',fn:r=>g(r,'repeats_bau_total'),color:'#16a34a'},{label:'Sale',fn:r=>g(r,'repeats_sale_total'),color:'#e11d48'}]);
+  mkLine('c_rates',rows,[{label:'% of base returned',fn:r=>g(r,'total_active_repeats')/g(r,'base_total')},{label:'% Sale-driven',fn:r=>g(r,'repeats_sale_total')/g(r,'repeats_total')},{label:'% on App',fn:r=>(g(r,'repeats_bau_app_total')+g(r,'repeats_sale_app_total'))/g(r,'repeats_total')}],true);
+  mkBar('c_os', rows, OS.map(([l,parts],k)=>({label:l,fn:r=>sumg(r,'repeats_',parts,basis)/(g(r,denom)||1),color:PAL[k%PAL.length]})),{percent:true});
+  mkBar('c_vin',rows, VIN.map(([l,b],k)=>({label:l,fn:r=>g(r,'repeats_'+b+basis)/(g(r,denom)||1),color:PAL[k%PAL.length]})),{percent:true});
+  mkBar('c_dor',rows, DOR.map(([l,b],k)=>({label:l,fn:r=>g(r,'inactive_'+b+basis)/(g(r,denom)||1),color:PAL[k%PAL.length]})),{percent:true});
+  // repeat rate by base cohort = repeats_bucket / base_bucket
+  mkLine('c_rate_os', rows, OS.map(([l,parts],k)=>({label:l,fn:r=>sumg(r,'repeats_',parts)/(sumg(r,'base_',parts)||1),color:PAL[k%PAL.length]})),true);
+  mkLine('c_rate_vin',rows, VIN.map(([l,b],k)=>({label:l,fn:r=>g(r,'repeats_'+b)/(g(r,'base_acq_'+b)||1),color:PAL[k%PAL.length]})),true);
+  mkLine('c_rate_dor',rows, DOR.map(([l,b],k)=>({label:l,fn:r=>g(r,'inactive_'+b)/(g(r,'base_active_'+b)||1),color:PAL[k%PAL.length]})),true);
+  mkLine('c_app',rows,[{label:'First-time App',fn:r=>g(r,'repeat_first_time_app'),color:'#2563eb'},{label:'No-App-history',fn:r=>g(r,'repeat_no_app_history'),color:'#9ca3af'}]);
+  mkLine('c_conv',rows,[{label:'App adoption rate',fn:r=>g(r,'repeat_first_time_app')/(g(r,'repeat_no_app_history')||1),color:'#2563eb'}],true);
+  mkBar('c_appbs',rows,[{label:'First-time App — BAU',fn:r=>g(r,'repeat_first_time_app_bau'),color:'#16a34a'},{label:'First-time App — Sale',fn:r=>g(r,'repeat_first_time_app_sale'),color:'#e11d48'}]);
+  mkBar('c_appweb',rows,[{label:'App',fn:r=>g(r,'repeats_bau_app_total')+g(r,'repeats_sale_app_total'),color:'#2563eb'},{label:'Web',fn:r=>g(r,'repeats_bau_web_total')+g(r,'repeats_sale_web_total'),color:'#9ca3af'}]);
+  mkLine('c_base',rows,[{label:'Base total',fn:r=>g(r,'base_total'),color:'#305496'},{label:'Never-App base',fn:r=>g(r,'base_never_app'),color:'#e11d48'}]);
+  mkBar('c_baseos', rows, OS.map(([l,parts],k)=>({label:l,fn:r=>sumg(r,'base_',parts)/(g(r,'base_total')||1),color:PAL[k%PAL.length]})),{percent:true});
+  mkBar('c_basevin',rows, VIN.map(([l,b],k)=>({label:l,fn:r=>g(r,'base_acq_'+b)/(g(r,'base_total')||1),color:PAL[k%PAL.length]})),{percent:true});
+  mkBar('c_basedor',rows, DOR.map(([l,b],k)=>({label:l,fn:r=>g(r,'base_active_'+b)/(g(r,'base_total')||1),color:PAL[k%PAL.length]})),{percent:true});
+  mkBar('c_zone',rows,ZONE.map(([l,b],k)=>({label:l,fn:r=>g(r,b)/(g(r,'repeats_total')||1),color:PAL[k%PAL.length]})),{percent:true});
+  mkBar('c_size',rows,[{label:'Plus',fn:r=>g(r,'plus'),color:'#8b5cf6'},{label:'Regular',fn:r=>g(r,'regular'),color:'#06b6d4'}]);
+  const rs=rowsSorted(); const last=rs[rs.length-1][COL['month_date']];
+  document.getElementById('note').innerHTML='Notes: latest month ('+monthLabel(last)+') treated as partial, excluded by default. "% of base who came back" = active repeats ÷ base at start of month. "Repeat rate by base cohort" = repeats in a bucket ÷ that bucket\'s base (e.g. OS1 repeats ÷ OS1 base = % of once-ordered base that placed a 2nd order). Base is cumulative/monotonic. All shares shown to 1 decimal %.';
+}
+function init(){ idx(); populateSelectors(); ['asof','from','to','exclPartial','basis'].forEach(id=>document.getElementById(id).addEventListener('change',render)); render(); }
+document.getElementById('loadbtn').addEventListener('click',()=>{
+  const txt=document.getElementById('csv').value.trim(); if(!txt)return;
+  const lines=txt.split(/\r?\n/).filter(x=>x.length); const hdr=lines[0].split(',').map(s=>s.replace(/"/g,'').trim());
+  const rows=lines.slice(1).map(l=>l.split(',').map((v,i)=> i===0?v.replace(/"/g,'').trim():(parseFloat(v)||0)));
+  if(hdr.length<10||rows.length<1){document.getElementById('loadmsg').textContent='Could not parse — check the paste.';return;}
+  DB={header:hdr,rows}; init(); document.getElementById('loadmsg').textContent='Loaded '+rows.length+' months.';
+});
+</script>
+
+<script>
+let VIEWS = {cohort:{},dims:{}};
+function fmtMonY(s){ if(!s) return ''; const m=/^(\d{4})-(\d{2})/.exec(String(s)); if(m){const d=new Date(+m[1],+m[2]-1,1); return d.toLocaleDateString('en-US',{month:'short',year:'2-digit'});} return s; }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function hcolor(t){ if(t==null||isNaN(t))return '#fff'; const h=120*Math.max(0,Math.min(1,t)); return 'hsl('+h+',78%,72%)'; }   // stronger, more saturated
+function pbounds(a){ a=a.filter(v=>typeof v==='number').sort((x,y)=>x-y); if(a.length<5) return a.length?[a[0],a[a.length-1]]:[0,1]; const q=p=>{const i=(a.length-1)*p,lo=Math.floor(i),hi=Math.ceil(i);return a[lo]+(a[hi]-a[lo])*(i-lo);}; return [q(0.05),q(0.95)]; }  // ignore top/bottom 5% extremes
+function noteGet(k){ try{return (JSON.parse(localStorage.getItem('rtnotes')||'{}'))[k]||''}catch(e){return ''} }
+function noteSet(k,v){ try{const o=JSON.parse(localStorage.getItem('rtnotes')||'{}'); o[k]=v; localStorage.setItem('rtnotes',JSON.stringify(o));}catch(e){} }
+function heatTable(cont,headers,rows,opt){
+  const lc=opt.labelCols||1, ncol=headers.length, bounds=[];
+  for(let c=lc;c<ncol;c++){ if(opt.countCols&&opt.countCols.has(c)){bounds[c]=null;continue;} bounds[c]=pbounds(rows.map(r=>r[c])); }
+  let h='<table class="ht"><thead><tr>';
+  headers.forEach((hd,c)=> h+='<th class="'+(c<lc?'lab':'')+'">'+esc(hd)+'</th>');
+  if(opt.noteKeyFn) h+='<th>Note</th>';
+  h+='</tr></thead><tbody>';
+  rows.forEach(r=>{ h+='<tr>';
+    for(let c=0;c<ncol;c++){ const v=r[c];
+      if(c<lc){ h+='<td class="lab">'+esc(opt.labelFmt?opt.labelFmt(v):v)+'</td>'; continue; }
+      if(opt.countCols&&opt.countCols.has(c)){ h+='<td>'+(typeof v==='number'?Math.round(v).toLocaleString():'')+'</td>'; continue; }
+      if(typeof v!=='number'){ h+='<td></td>'; continue; }
+      const b=bounds[c]; const t=(b&&b[1]>b[0])?(v-b[0])/(b[1]-b[0]):0.5;
+      h+='<td style="background:'+hcolor(t)+'">'+opt.metricFmt(v,c)+'</td>';
+    }
+    if(opt.noteKeyFn){ const k=opt.noteKeyFn(r); h+='<td class="note" contenteditable data-k="'+esc(k)+'">'+esc(noteGet(k))+'</td>'; }
+    h+='</tr>'; });
+  cont.innerHTML=h+'</tbody></table>';
+  cont.querySelectorAll('td.note').forEach(td=> td.addEventListener('input',()=>noteSet(td.dataset.k, td.textContent)) );
+}
+function fillMonths(sel,monthsAsc,defVal){ sel.innerHTML=''; monthsAsc.forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=fmtMonY(m);sel.appendChild(o);}); if(defVal)sel.value=defVal; }
+// ===== Cohort (split sub-tabs + month range) =====
+let curCohort=null;
+const COHORT_DESC={'Customer Retention - QTR':'Discrete quarterly retention — % of each cohort with a repeat in that quarter (Q1 = months 0-3, incl. M0).','Cust Retention - Cum Qtr':'Cumulative retention — % retained by M3/M6/M9/M12 and through Q12.','Customer Retention - Monthly':'Monthly retention — % repeating in each month after acquisition (m0..m36).','Purchase Freq - Quarterly':'Purchase frequency per quarter — total orders ÷ retained customers.','Cumulative Purchase Frequency':'Cumulative orders per acquired customer by M3/M6/M9/M12.','Revenue Retention - Quarterly':'Revenue retention — quarter revenue as a multiple of acquisition revenue.'};
+function renderCohort(){ const name=curCohort, v=VIEWS.cohort[name];
+  const hdr=v.headers.map((h,i)=> i===0?'Cohort':h);
+  const countCols=new Set(); hdr.forEach((h,i)=>{ if(/acquired/i.test(h)) countCols.add(i); });
+  const fr=document.getElementById('coFrom').value, to=document.getElementById('coTo').value;
+  const rows=v.rows.filter(r=> (!fr||r[0]>=fr) && (!to||r[0]<=to));
+  const mf= v.kind==='pct'?((x)=>(x*100).toFixed(1)+'%'):((x)=>x.toFixed(2));
+  heatTable(document.getElementById('cohortTable'),hdr,rows,{labelCols:1,countCols,metricFmt:mf,labelFmt:fmtMonY});
+  document.getElementById('cohortDesc').textContent=COHORT_DESC[name]||''; }
+// ===== Dimensional (split sub-tabs, month range, manual compare windows, notes) =====
+let curDim=null, DIMMONTHS=[];
+function avgRange(row, months, fr, to){ const xs=[]; months.forEach((m,i)=>{ if(m>=fr&&m<=to){const v=row[1+i]; if(typeof v==='number')xs.push(v);} }); return xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null; }
+function renderDimBlock(metric, contId, descId){
+  const name=curDim, mode=document.getElementById('dimMode').value;
+  const blk=VIEWS.dims[name]&&VIEWS.dims[name][metric]; const cont=document.getElementById(contId);
+  if(!blk){cont.innerHTML='<p style="padding:14px;color:#888">No data.</p>';return;}
+  const f=(document.getElementById('dimFilter').value||'').toLowerCase();
+  let rows=blk.rows; if(f) rows=rows.filter(r=>String(r[0]).toLowerCase().includes(f));
+  const noteKeyFn=r=> name+'|'+metric+'|'+r[0];
+  if(mode==='monthly'){
+    const fr=document.getElementById('dmFrom').value, to=document.getElementById('dmTo').value;
+    const keep=blk.months.map((m,i)=>({m,i})).filter(o=>o.m>=fr&&o.m<=to);
+    const hdr=['Value'].concat(keep.map(o=>fmtMonY(o.m)));
+    const drows=rows.map(r=>[r[0]].concat(keep.map(o=>r[1+o.i])));
+    heatTable(cont,hdr,drows,{labelCols:1,metricFmt:(x)=>(x*100).toFixed(1)+'%',noteKeyFn});
+    document.getElementById(descId).textContent='By cohort month (newest left). Colour ignores top/bottom 5% extremes.';
+  } else {
+    const aF=document.getElementById('aFrom').value,aT=document.getElementById('aTo').value,bF=document.getElementById('bFrom').value,bT=document.getElementById('bTo').value;
+    const crows=rows.map(r=>{ const a=avgRange(r,blk.months,aF,aT), b=avgRange(r,blk.months,bF,bT); return [r[0],a,b,(a!=null&&b!=null)?a-b:null]; });
+    const hdr=['Value',fmtMonY(aF)+'\u2013'+fmtMonY(aT)+' avg',fmtMonY(bF)+'\u2013'+fmtMonY(bT)+' avg','\u0394 (pp)'];
+    heatTable(cont,hdr,crows,{labelCols:1,noteKeyFn,metricFmt:(v,c)=> c===3?((v>=0?'+':'')+(v*100).toFixed(1)+' pp'):(v*100).toFixed(1)+'%'});
+    document.getElementById(descId).textContent='Average over Window A vs Window B (months you pick), with the gap \u0394 in percentage points.';
+  }
+}
+function renderDims(){
+  const mode=document.getElementById('dimMode').value;
+  document.getElementById('grpMonthly').style.display = mode==='monthly'?'inline-flex':'none';
+  document.getElementById('grpCompare').style.display = mode==='compare'?'inline-flex':'none';
+  renderDimBlock('m3','dimTableM3','dimDescM3');
+  renderDimBlock('share','dimTableShare','dimDescShare');
+}
+function __initViews(){
+  // cohort sub-tabs + month range
+  const cohortNames=Object.keys(VIEWS.cohort); curCohort=cohortNames[0];
+  const ct=document.getElementById('cohortTabs');
+  cohortNames.forEach((k,i)=>{ const b=document.createElement('button'); b.textContent=k; if(i===0)b.classList.add('active'); b.addEventListener('click',()=>{ct.querySelectorAll('button').forEach(x=>x.classList.remove('active'));b.classList.add('active');curCohort=k;renderCohort();}); ct.appendChild(b); });
+  const coMonths=[...new Set([].concat(...cohortNames.map(n=>VIEWS.cohort[n].rows.map(r=>r[0]))))].filter(Boolean).sort();
+  fillMonths(document.getElementById('coFrom'),coMonths,coMonths[0]);
+  fillMonths(document.getElementById('coTo'),coMonths,coMonths[coMonths.length-1]);
+  ['coFrom','coTo'].forEach(id=>document.getElementById(id).addEventListener('change',renderCohort));
+  // dims sub-tabs
+  const dims=Object.keys(VIEWS.dims); curDim=dims[0];
+  const dt=document.getElementById('dimTabs');
+  dims.forEach((k,i)=>{ const b=document.createElement('button'); b.textContent=k; if(i===0)b.classList.add('active'); b.addEventListener('click',()=>{dt.querySelectorAll('button').forEach(x=>x.classList.remove('active'));b.classList.add('active');curDim=k;renderDims();}); dt.appendChild(b); });
+  DIMMONTHS=[...new Set([].concat(...dims.map(k=>(VIEWS.dims[k].m3&&VIEWS.dims[k].m3.months)||[])))].sort();
+  const lastI=DIMMONTHS.length-1;
+  fillMonths(document.getElementById('dmFrom'),DIMMONTHS,DIMMONTHS[Math.max(0,lastI-17)]);  // default last 18 months
+  fillMonths(document.getElementById('dmTo'),DIMMONTHS,DIMMONTHS[lastI]);
+  fillMonths(document.getElementById('aFrom'),DIMMONTHS,DIMMONTHS[Math.max(0,lastI-2)]);
+  fillMonths(document.getElementById('aTo'),DIMMONTHS,DIMMONTHS[lastI]);
+  fillMonths(document.getElementById('bFrom'),DIMMONTHS,DIMMONTHS[Math.max(0,lastI-5)]);
+  fillMonths(document.getElementById('bTo'),DIMMONTHS,DIMMONTHS[Math.max(0,lastI-3)]);
+  ['dimMode','dmFrom','dmTo','aFrom','aTo','bFrom','bTo','dimFilter'].forEach(id=>document.getElementById(id).addEventListener(id==='dimFilter'?'input':'change',renderDims));
+  // top tabs
+  let cDone=false,dDone=false;
+  document.querySelectorAll('.tabnav button').forEach(b=>b.addEventListener('click',()=>{
+    document.querySelectorAll('.tabnav button').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.tabpane').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); document.getElementById(b.dataset.tab).classList.add('active');
+    if(b.dataset.tab==='tab-cohort'&&!cDone){renderCohort();cDone=true;}
+    if(b.dataset.tab==='tab-dims'&&!dDone){renderDims();dDone=true;}
+  }));
+}
+</script>
+
+<script>
+const SHEET_ID="15NjhzzlH4WEPywQO9fMXN5fd43tvn0EN_wPQo0tuEiI";
+const COHORT_TABS=["Customer Retention - QTR","Cust Retention - Cum Qtr","Customer Retention - Monthly","Purchase Freq - Quarterly","Cumulative Purchase Frequency","Revenue Retention - Quarterly"];
+const COHORT_HR={"Customer Retention - QTR":0,"Cust Retention - Cum Qtr":0,"Customer Retention - Monthly":0,"Purchase Freq - Quarterly":1,"Cumulative Purchase Frequency":1,"Revenue Retention - Quarterly":0};
+const COHORT_KIND={"Customer Retention - QTR":"pct","Cust Retention - Cum Qtr":"pct","Customer Retention - Monthly":"pct","Purchase Freq - Quarterly":"freq","Cumulative Purchase Frequency":"freq","Revenue Retention - Quarterly":"pct"};
+const DIM_TABS=["01. Size View","02. Hero Grouping","03. All Individual Products","04. ASP Bucket View","05. Coupon Discount View","06. Category","07. Sub-Category","08. Fabric Category","09. Use Case","10. Collection Level","11. Channel View","12. Payment Mode View","13. App Platform View","14. Coupon Bucket (Excl FOD)","15. Zone View","16. Sale vs BAU - Rolling New"];
+function gurl(tab){return "https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/gviz/tq?tqx=out:json&headers=0&sheet="+encodeURIComponent(tab);}
+function cvv(cell){ if(!cell||cell.v===null||cell.v===undefined) return null; var v=cell.v; if(typeof v==="string"&&v.indexOf("Date(")===0){ var n=v.slice(5,-1).split(",").map(Number); return n[0]+"-"+String(n[1]+1).padStart(2,"0")+"-"+String(n[2]).padStart(2,"0"); } return v; }
+async function gridOf(tab){ var r=await fetch(gurl(tab),{credentials:"omit"}); if(!r.ok) throw new Error(tab+" HTTP "+r.status); var tx=await r.text(); var j=JSON.parse(tx.substring(tx.indexOf("(")+1, tx.lastIndexOf(")"))); var cols=(j.table.cols||[]).length; return (j.table.rows||[]).map(function(row){ var c=row.c||[]; var o=[]; for(var i=0;i<cols;i++) o.push(cvv(c[i])); return o; }); }
+function buildCohort(g,hr,kind){ var hdr=(g[hr]||[]).slice(); while(hdr.length&&(hdr[hdr.length-1]==null||String(hdr[hdr.length-1]).trim()==="")) hdr.pop(); var ncol=hdr.length,rows=[]; for(var r=hr+1;r<g.length;r++){ var a=g[r][0]; if(a==null||a==="") break; var row=[a]; for(var c=1;c<ncol;c++) row.push(typeof g[r][c]==="number"?g[r][c]:null); rows.push(row);} hdr=hdr.map(function(h){ return (typeof h==="string"&&(/acquisition/i.test(h)||h==="Month"))?"Cohort":(h==null?"":String(h)); }); return {headers:hdr,kind:kind,rows:rows}; }
+function buildDims(g){ var hdrRows=[]; for(var r=0;r<g.length;r++) if(g[r][0]==="dimension_type") hdrRows.push(r); var d={}; hdrRows.forEach(function(hr){ var kind="m3"; for(var rr=hr-1;rr>=Math.max(0,hr-4);rr--){ var t=g[rr][0]; if(typeof t==="string"&&/Share/.test(t)){kind="share";break;} if(typeof t==="string"&&/Retention/.test(t)){kind="m3";break;} } var months=[],c=2; while(c<(g[hr]||[]).length){ var v=g[hr][c]; if(v==null||v==="") break; months.push(v); c++; } var ncol=2+months.length,rows=[]; for(var r2=hr+1;r2<g.length;r2++){ var dv=g[r2][1]; if(dv==null||dv===""||g[r2][0]==="dimension_type") break; var vals=[]; for(var cc=2;cc<ncol;cc++) vals.push(typeof g[r2][cc]==="number"?g[r2][cc]:null); rows.push([String(dv)].concat(vals)); } if(!d[kind]) d[kind]={months:months,rows:rows}; }); return d; }
+function dstat(m){ var e=document.getElementById("dstatus"); if(e) e.textContent=m; }
+async function loadAll(){ dstat("Loading from Google Sheet…");
+  try{
+    var momP=gridOf("MoM Customer Breakup");
+    var cohP=Promise.all(COHORT_TABS.map(function(t){return gridOf(t).then(function(g){return [t,g];}).catch(function(e){console.warn("skip cohort",t,e.message);return null;});}));
+    var dimP=Promise.all(DIM_TABS.map(function(t){return gridOf(t).then(function(g){return [t,g];}).catch(function(e){console.warn("skip dim",t,e.message);return null;});}));
+    var mom=await momP; DB={header:mom[0], rows:mom.slice(1).filter(function(r){return r&&r[0];})};
+    var coh=await cohP; VIEWS={cohort:{},dims:{}}; coh.filter(Boolean).forEach(function(p){ VIEWS.cohort[p[0]]=buildCohort(p[1],COHORT_HR[p[0]],COHORT_KIND[p[0]]); });
+    var dm=(await dimP).filter(Boolean); dm.forEach(function(p){ VIEWS.dims[p[0]]=buildDims(p[1]); });
+    if(VIEWS.dims["16. Sale vs BAU - Rolling New"]){ var v16=VIEWS.dims["16. Sale vs BAU - Rolling New"]; delete VIEWS.dims["16. Sale vs BAU - Rolling New"]; ["m3","share"].forEach(function(k){ if(v16[k]&&v16[k].months) v16[k].months=v16[k].months.map(function(s){ var q=String(s).split("-"); return (2000+parseInt(q[2],10))+"-"+q[1]+"-01"; }); }); VIEWS.dims["16. Sale vs BAU - Rolling"]=v16; }
+    init(); __initViews();
+    dstat("Live · "+DB.rows.length+" months · refreshed "+new Date().toLocaleString());
+  }catch(e){ dstat("Couldn't load from the Sheet ("+e.message+"). Confirm sharing = Anyone-with-link, or use the paste box on the Repeat & App tab."); console.error(e); }
+}
+document.getElementById("reloadBtn").addEventListener("click",loadAll);
+loadAll();
+</script>
+</body></html>
