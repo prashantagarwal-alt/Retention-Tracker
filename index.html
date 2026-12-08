@@ -347,30 +347,36 @@ function __initViews(){
 }
 </script>
 
+
 <script>
 const SHEET_ID="15NjhzzlH4WEPywQO9fMXN5fd43tvn0EN_wPQo0tuEiI";
-const COHORT_TABS=["Customer Retention - QTR","Cust Retention - Cum Qtr","Customer Retention - Monthly","Purchase Freq - Quarterly","Cumulative Purchase Frequency","Revenue Retention - Quarterly"];
-const COHORT_HR={"Customer Retention - QTR":0,"Cust Retention - Cum Qtr":0,"Customer Retention - Monthly":0,"Purchase Freq - Quarterly":1,"Cumulative Purchase Frequency":1,"Revenue Retention - Quarterly":0};
+const COHORT_ORDER=["Customer Retention - QTR","Cust Retention - Cum Qtr","Customer Retention - Monthly","Purchase Freq - Quarterly","Cumulative Purchase Frequency","Revenue Retention - Quarterly"];
 const COHORT_KIND={"Customer Retention - QTR":"pct","Cust Retention - Cum Qtr":"pct","Customer Retention - Monthly":"pct","Purchase Freq - Quarterly":"freq","Cumulative Purchase Frequency":"freq","Revenue Retention - Quarterly":"pct"};
 const DIM_TABS=["01. Size View","02. Hero Grouping","03. All Individual Products","04. ASP Bucket View","05. Coupon Discount View","06. Category","07. Sub-Category","08. Fabric Category","09. Use Case","10. Collection Level","11. Channel View","12. Payment Mode View","13. App Platform View","14. Coupon Bucket (Excl FOD)","15. Zone View","16. Sale vs BAU - Rolling New"];
-function gurl(tab){return "https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/gviz/tq?tqx=out:json&headers=0&sheet="+encodeURIComponent(tab);}
-function cvv(cell){ if(!cell||cell.v===null||cell.v===undefined) return null; var v=cell.v; if(typeof v==="string"&&v.indexOf("Date(")===0){ var n=v.slice(5,-1).split(",").map(Number); return n[0]+"-"+String(n[1]+1).padStart(2,"0")+"-"+String(n[2]).padStart(2,"0"); } return v; }
-async function gridOf(tab){ var r=await fetch(gurl(tab),{credentials:"omit"}); if(!r.ok) throw new Error(tab+" HTTP "+r.status); var tx=await r.text(); var j=JSON.parse(tx.substring(tx.indexOf("(")+1, tx.lastIndexOf(")"))); var cols=(j.table.cols||[]).length; return (j.table.rows||[]).map(function(row){ var c=row.c||[]; var o=[]; for(var i=0;i<cols;i++) o.push(cvv(c[i])); return o; }); }
-function buildCohort(g,hr,kind){ var hdr=(g[hr]||[]).slice(); while(hdr.length&&(hdr[hdr.length-1]==null||String(hdr[hdr.length-1]).trim()==="")) hdr.pop(); var ncol=hdr.length,rows=[]; for(var r=hr+1;r<g.length;r++){ var a=g[r][0]; if(a==null||a==="") break; var row=[a]; for(var c=1;c<ncol;c++) row.push(typeof g[r][c]==="number"?g[r][c]:null); rows.push(row);} hdr=hdr.map(function(h){ return (typeof h==="string"&&(/acquisition/i.test(h)||h==="Month"))?"Cohort":(h==null?"":String(h)); }); return {headers:hdr,kind:kind,rows:rows}; }
-function buildDims(g){ var hdrRows=[]; for(var r=0;r<g.length;r++) if(g[r][0]==="dimension_type") hdrRows.push(r); var d={}; hdrRows.forEach(function(hr){ var kind="m3"; for(var rr=hr-1;rr>=Math.max(0,hr-4);rr--){ var t=g[rr][0]; if(typeof t==="string"&&/Share/.test(t)){kind="share";break;} if(typeof t==="string"&&/Retention/.test(t)){kind="m3";break;} } var months=[],c=2; while(c<(g[hr]||[]).length){ var v=g[hr][c]; if(v==null||v==="") break; months.push(v); c++; } var ncol=2+months.length,rows=[]; for(var r2=hr+1;r2<g.length;r2++){ var dv=g[r2][1]; if(dv==null||dv===""||g[r2][0]==="dimension_type") break; var vals=[]; for(var cc=2;cc<ncol;cc++) vals.push(typeof g[r2][cc]==="number"?g[r2][cc]:null); rows.push([String(dv)].concat(vals)); } if(!d[kind]) d[kind]={months:months,rows:rows}; }); return d; }
-function dstat(m){ var e=document.getElementById("dstatus"); if(e) e.textContent=m; }
+function gvizURL(tab,raw){ return "https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/gviz/tq?tqx=out:json"+(raw?"&headers=0":"")+"&sheet="+encodeURIComponent(tab); }
+async function fetchTable(tab,raw){ var r=await fetch(gvizURL(tab,raw),{credentials:"omit"}); if(!r.ok) throw new Error(tab+" HTTP "+r.status); var tx=await r.text(); var j=JSON.parse(tx.substring(tx.indexOf("(")+1, tx.lastIndexOf(")"))); return j.table; }
+function cvCell(c){ if(!c) return null; var v=c.v; if(v===null||v===undefined||v==="") return null; if(typeof v==="string"&&v.indexOf("Date(")===0){ var n=v.slice(5,-1).split(",").map(Number); return n[0]+"-"+String(n[1]+1).padStart(2,"0")+"-"+String(n[2]).padStart(2,"0"); } return v; }
+function serialToISO(n){ var d=new Date(Math.round((n-25569)*86400000)); return d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0")+"-"+String(d.getUTCDate()).padStart(2,"0"); }
+function monthVal(x){ if(x===null||x===undefined||x==="") return null; if(typeof x==="number") return serialToISO(x); if(typeof x==="string"&&/^\d{4}-\d\d-\d\d/.test(x)) return x; return null; }
+function flatTable(t){ return {header:t.cols.map(function(c){return c.label||"";}), rows:t.rows.map(function(r){return (r.c||[]).map(cvCell);})}; }
+function buildCohortFlat(t,kind){ var f=flatTable(t); var hdr=f.header.slice(); while(hdr.length&&(hdr[hdr.length-1]==null||String(hdr[hdr.length-1]).trim()==="")) hdr.pop(); var ncol=hdr.length; var rows=f.rows.filter(function(r){return r&&r[0]!=null&&r[0]!=="";}).map(function(r){ var row=[r[0]]; for(var c=1;c<ncol;c++) row.push(typeof r[c]==="number"?r[c]:null); return row; }); hdr=hdr.map(function(h,i){ return i===0?"Cohort":(h==null?"":String(h)); }); return {headers:hdr,kind:kind,rows:rows}; }
+function gridRaw(t){ return t.rows.map(function(r){return (r.c||[]).map(cvCell);}); }
+function buildDims(g){ var hdrRows=[]; for(var r=0;r<g.length;r++) if(g[r]&&g[r][0]==="dimension_type") hdrRows.push(r); var d={}; hdrRows.forEach(function(hr){ var kind="m3"; for(var rr=hr-1;rr>=Math.max(0,hr-4);rr--){ var t=g[rr]?g[rr][0]:null; if(typeof t==="string"&&/Share/.test(t)){kind="share";break;} if(typeof t==="string"&&/Retention/.test(t)){kind="m3";break;} } var H=g[hr]||[],months=[],c=2; while(c<H.length){ var mv=monthVal(H[c]); if(mv===null) break; months.push(mv); c++; } var ncol=2+months.length,rows=[]; for(var r2=hr+1;r2<g.length;r2++){ var dv=(g[r2]&&g[r2].length>1)?g[r2][1]:null; if(dv==null||dv===""||(g[r2]&&g[r2][0]==="dimension_type")) break; var vals=[]; for(var cc=2;cc<ncol;cc++) vals.push(typeof g[r2][cc]==="number"?g[r2][cc]:null); rows.push([String(dv)].concat(vals)); } if(!d[kind]) d[kind]={months:months,rows:rows}; }); return d; }
+function dstat(m){var e=document.getElementById("dstatus"); if(e) e.textContent=m;}
 async function loadAll(){ dstat("Loading from Google Sheet…");
-  try{
-    var momP=gridOf("MoM Customer Breakup");
-    var cohP=Promise.all(COHORT_TABS.map(function(t){return gridOf(t).then(function(g){return [t,g];}).catch(function(e){console.warn("skip cohort",t,e.message);return null;});}));
-    var dimP=Promise.all(DIM_TABS.map(function(t){return gridOf(t).then(function(g){return [t,g];}).catch(function(e){console.warn("skip dim",t,e.message);return null;});}));
-    var mom=await momP; DB={header:mom[0], rows:mom.slice(1).filter(function(r){return r&&r[0];})};
-    var coh=await cohP; VIEWS={cohort:{},dims:{}}; coh.filter(Boolean).forEach(function(p){ VIEWS.cohort[p[0]]=buildCohort(p[1],COHORT_HR[p[0]],COHORT_KIND[p[0]]); });
-    var dm=(await dimP).filter(Boolean); dm.forEach(function(p){ VIEWS.dims[p[0]]=buildDims(p[1]); });
-    if(VIEWS.dims["16. Sale vs BAU - Rolling New"]){ var v16=VIEWS.dims["16. Sale vs BAU - Rolling New"]; delete VIEWS.dims["16. Sale vs BAU - Rolling New"]; ["m3","share"].forEach(function(k){ if(v16[k]&&v16[k].months) v16[k].months=v16[k].months.map(function(s){ var q=String(s).split("-"); return (2000+parseInt(q[2],10))+"-"+q[1]+"-01"; }); }); VIEWS.dims["16. Sale vs BAU - Rolling"]=v16; }
-    init(); __initViews();
-    dstat("Live · "+DB.rows.length+" months · refreshed "+new Date().toLocaleString());
-  }catch(e){ dstat("Couldn't load from the Sheet ("+e.message+"). Confirm sharing = Anyone-with-link, or use the paste box on the Repeat & App tab."); console.error(e); }
+ try{
+  var momT=await fetchTable("MoM Customer Breakup",false);
+  var mf=flatTable(momT); DB={header:mf.header, rows:mf.rows.filter(function(r){return r&&r[0];})};
+  VIEWS={cohort:{},dims:{}};
+  var cohRes={};
+  await Promise.all(COHORT_ORDER.map(function(tab){ return fetchTable(tab,false).then(function(t){ cohRes[tab]=buildCohortFlat(t,COHORT_KIND[tab]); }).catch(function(e){console.warn("skip cohort",tab,e.message);}); }));
+  COHORT_ORDER.forEach(function(tab){ if(cohRes[tab]) VIEWS.cohort[tab]=cohRes[tab]; });
+  var dimRes={};
+  await Promise.all(DIM_TABS.map(function(tab){ return fetchTable(tab,true).then(function(t){ dimRes[tab]=buildDims(gridRaw(t)); }).catch(function(e){console.warn("skip dim",tab,e.message);}); }));
+  DIM_TABS.forEach(function(tab){ var dv=dimRes[tab]; if(!dv) return; if(tab==="16. Sale vs BAU - Rolling New"){ ["m3","share"].forEach(function(k){ if(dv[k]&&dv[k].months) dv[k].months=dv[k].months.map(function(s){var q=String(s).split("-"); return (2000+parseInt(q[2],10))+"-"+q[1]+"-01";}); }); VIEWS.dims["16. Sale vs BAU - Rolling"]=dv; } else { VIEWS.dims[tab]=dv; } });
+  init(); __initViews();
+  dstat("Live · "+DB.rows.length+" months · refreshed "+new Date().toLocaleString());
+ }catch(e){ dstat("Couldn't load from the Sheet ("+e.message+"). Confirm sharing = Anyone-with-link."); console.error(e); }
 }
 document.getElementById("reloadBtn").addEventListener("click",loadAll);
 loadAll();
