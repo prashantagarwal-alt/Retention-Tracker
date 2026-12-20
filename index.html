@@ -59,6 +59,7 @@ table.ht td.note:focus{outline:2px solid #f59e0b;background:#fff}
   <button class="active" data-tab="tab-repeat">Repeat &amp; App</button>
   <button data-tab="tab-cohort">Cohort Retention</button>
   <button data-tab="tab-dims">Dimensional M3</button>
+  <button data-tab="tab-unified">Unified (Online + Offline)</button>
 </div>
 <div class="databar"><span id="dstatus">Loading from Google Sheet…</span><button id="reloadBtn">↻ Reload</button><span class="dnote">live · one Google-Sheet tab per view</span></div>
 <div class="tabpane active" id="tab-repeat">
@@ -136,6 +137,19 @@ table.ht td.note:focus{outline:2px solid #f59e0b;background:#fff}
   <h3 class="dimh">Acquisition Cohort Share</h3>
   <p class="vdesc" id="dimDescShare"></p>
   <div class="htwrap"><div id="dimTableShare"></div></div>
+<div class="tabpane" id="tab-unified"><div class="wrap">
+  <div class="subtabs" id="uniTabs"></div>
+  <div class="vtoolbar">
+    <label>Cohort months — From</label><select id="uFrom"></select><label>To</label><select id="uTo"></select>
+    <span id="uChanWrap" style="display:none"><label>Channel</label><select id="uChan"><option value="both">Both (side by side)</option><option value="Online">Online only</option><option value="Offline">Offline only</option></select></span>
+    <span id="uCityWrap" style="display:none"><label>City</label><select id="uCity"></select></span>
+  </div>
+  <p class="vdesc" id="uDesc"></p>
+  <div id="uSingle"><div class="htwrap"><div id="uTable"></div></div></div>
+  <div id="uPair" style="display:none" class="grid">
+    <div id="uColOn"><h3 class="dimh">Online-acquired</h3><div class="htwrap"><div id="uTableOn"></div></div></div>
+    <div id="uColOff"><h3 class="dimh">Offline-acquired</h3><div class="htwrap"><div id="uTableOff"></div></div></div>
+  </div>
 </div></div>
 <script>
 let DB = {header:[],rows:[]};
@@ -380,5 +394,83 @@ async function loadAll(){ dstat("Loading from Google Sheet…");
 }
 document.getElementById("reloadBtn").addEventListener("click",loadAll);
 loadAll();
+</script>
+<script>
+/* ===== Unified (Online + Offline) tab — live from the same Google Sheet =====
+   CONFIRM these 5 tab names match the Google Sheet exactly (Excel truncates names at 31 chars,
+   so the Sheet names may be the full versions). Edit here if a view loads empty. */
+const UNIFIED_TABS={
+  qtr : "Unified Retention View",
+  cum : "Unified Retention View-Cumulative",
+  d2c : "D2C Qtr Retention Mobile",
+  chan: "Unified Retention View - Acq Channel",
+  city: "Unified Qtr Retention City X Channel"
+};
+const USUB=[["qtr","Unified — Quarterly (discrete)"],["cum","Unified — Cumulative"],["d2c","D2C (mobile) — Quarterly"],["chan","By Acquisition Channel"],["city","City \u00d7 Channel"]];
+const UDESC={
+  qtr:"Omnichannel (D2C + Offline), one customer = one mobile. Discrete quarterly retention — % of each cohort repeating in that quarter (Q1 = months 0-3, incl. M0).",
+  cum:"Omnichannel cumulative retention — % retained by M3 / M6 / M9 / M12 … through Q12.",
+  d2c:"D2C-only, keyed on mobile (directly comparable to the unified view).",
+  chan:"Online- vs Offline-acquired customers, side by side. Acquisition channel = first transaction across either channel; retention stays omnichannel (repeat in either channel).",
+  city:"Pick a city: Online- vs Offline-acquired retention within that store city, side by side. Offline city = store; online city = delivery address. 12 store cities."
+};
+let UDATA={}, uLoaded=false, uCur="qtr";
+function uLC(flat){ return flat.header.map(function(h){return String(h).toLowerCase().trim();}); }
+function uIdx(flat,name){ return uLC(flat).indexOf(name); }
+function uMetricCols(flat){ var H=uLC(flat),out=[]; H.forEach(function(h,i){ if(/^m0$/.test(h)||/^q\d+$/.test(h)) out.push({name:h.toUpperCase(),idx:i}); }); return out; }
+function uRows(flat,fr,to,extra){ var iM=uIdx(flat,"acquisition_month");
+  return flat.rows.filter(function(r){ return r[iM] && (!fr||r[iM]>=fr) && (!to||r[iM]<=to) && (!extra||extra(r)); })
+                  .sort(function(a,b){ return a[iM]<b[iM]?-1:1; }); }
+function uHeat(cont,flat,rows){ var iM=uIdx(flat,"acquisition_month"), iA=uIdx(flat,"acquired_customers"), mc=uMetricCols(flat);
+  var headers=["Cohort","Acquired"].concat(mc.map(function(m){return m.name;}));
+  var drows=rows.map(function(r){ return [r[iM], (iA>=0?r[iA]:null)].concat(mc.map(function(m){return r[m.idx];})); });
+  heatTable(cont,headers,drows,{labelCols:1,countCols:new Set([1]),metricFmt:function(x){return (x*100).toFixed(1)+"%";},labelFmt:fmtMonY});
+}
+function renderUnified(){ if(!uLoaded) return;
+  var fr=document.getElementById("uFrom").value, to=document.getElementById("uTo").value;
+  document.getElementById("uDesc").textContent=UDESC[uCur]||"";
+  var single=(uCur==="qtr"||uCur==="cum"||uCur==="d2c");
+  document.getElementById("uSingle").style.display= single?"":"none";
+  document.getElementById("uPair").style.display= single?"none":"";
+  document.getElementById("uChanWrap").style.display=(uCur==="chan"||uCur==="city")?"":"none";
+  document.getElementById("uCityWrap").style.display=(uCur==="city")?"":"none";
+  if(single){ var flat=UDATA[uCur]; if(!flat){document.getElementById("uTable").innerHTML='<p style="padding:14px;color:#888">No data — check tab name.</p>';return;} uHeat(document.getElementById("uTable"),flat,uRows(flat,fr,to)); return; }
+  var flat=UDATA[uCur]; if(!flat){document.getElementById("uTableOn").innerHTML='<p style="padding:14px;color:#888">No data — check tab name.</p>';document.getElementById("uTableOff").innerHTML="";return;}
+  var iCh=uIdx(flat,"acquisition_channel"), iCity=uIdx(flat,"city");
+  var city=document.getElementById("uCity").value, chan=document.getElementById("uChan").value;
+  var cityFn=(uCur==="city")?function(r){return r[iCity]===city;}:null;
+  var showOn=chan!=="Offline", showOff=chan!=="Online";
+  document.getElementById("uColOn").style.display=showOn?"":"none";
+  document.getElementById("uColOff").style.display=showOff?"":"none";
+  if(showOn)  uHeat(document.getElementById("uTableOn"), flat, uRows(flat,fr,to,function(r){return r[iCh]==="Online" &&(!cityFn||cityFn(r));}));
+  if(showOff) uHeat(document.getElementById("uTableOff"),flat, uRows(flat,fr,to,function(r){return r[iCh]==="Offline"&&(!cityFn||cityFn(r));}));
+}
+function uInitControls(){
+  var ut=document.getElementById("uniTabs"); ut.innerHTML="";
+  USUB.forEach(function(p,i){ var b=document.createElement("button"); b.textContent=p[1]; if(i===0)b.classList.add("active");
+    b.addEventListener("click",function(){ ut.querySelectorAll("button").forEach(function(x){x.classList.remove("active");}); b.classList.add("active"); uCur=p[0]; renderUnified(); }); ut.appendChild(b); });
+  var base=UDATA.qtr||UDATA.cum||UDATA.d2c; 
+  if(base){ var iM=uIdx(base,"acquisition_month"); var months=[...new Set(base.rows.map(function(r){return r[iM];}).filter(Boolean))].sort();
+    fillMonths(document.getElementById("uFrom"),months,months[0]); fillMonths(document.getElementById("uTo"),months,months[months.length-1]); }
+  if(UDATA.city){ var cf=UDATA.city, iCity=uIdx(cf,"city"); var cities=[...new Set(cf.rows.map(function(r){return r[iCity];}).filter(Boolean))].sort();
+    var cs=document.getElementById("uCity"); cs.innerHTML=""; cities.forEach(function(c){cs.add(new Option(c,c));}); }
+  ["uFrom","uTo","uChan","uCity"].forEach(function(id){ document.getElementById(id).addEventListener("change",renderUnified); });
+}
+async function loadUnified(){ if(uLoaded){renderUnified();return;}
+  var keys=Object.keys(UNIFIED_TABS);
+  await Promise.all(keys.map(function(k){ return fetchTable(UNIFIED_TABS[k],false).then(function(t){ UDATA[k]=flatTable(t); }).catch(function(e){ console.warn("unified",k,e.message); }); }));
+  uLoaded=true; uInitControls(); renderUnified();
+}
+(function(){
+  var btn=document.querySelector('.tabnav button[data-tab="tab-unified"]');
+  if(btn) btn.addEventListener("click",function(){
+    document.querySelectorAll(".tabnav button").forEach(function(x){x.classList.remove("active");});
+    document.querySelectorAll(".tabpane").forEach(function(x){x.classList.remove("active");});
+    btn.classList.add("active"); document.getElementById("tab-unified").classList.add("active");
+    loadUnified();
+  });
+  var rb=document.getElementById("reloadBtn");
+  if(rb) rb.addEventListener("click",function(){ uLoaded=false; UDATA={}; if(document.getElementById("tab-unified").classList.contains("active")) loadUnified(); });
+})();
 </script>
 </body></html>
